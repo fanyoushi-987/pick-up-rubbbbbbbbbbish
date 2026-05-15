@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <title>SDGs 不塑永續-淨灘</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: url('https://images.unsplash.com/photo-1507525428034-b723cf961d3e') no-repeat center center fixed;
+      background-size: cover;
+      overflow: hidden;
+    }
+    header {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      padding: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(255, 255, 255, 0.7);
+    }
+    header h1 {
+      margin: 0;
+      font-size: 24px;
+      font-weight: bold;
+    }
+    #scoreboard, #timer {
+      font-size: 18px;
+      font-weight: bold;
+      margin-left: 20px;
+    }
+    #gameArea {
+      position: relative;
+      width: 100%;
+      height: 100vh;
+    }
+    .trash {
+      position: absolute;
+      cursor: grab;
+      font-size: 40px;
+      transition: transform 0.2s;
+    }
+    .trash:active {
+      cursor: grabbing;
+    }
+    #bins {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 40px;
+    }
+    .bin {
+      width: 90px;
+      height: 110px;
+      background: rgba(255,255,255,0.9);
+      border: 2px solid #333;
+      border-radius: 10px;
+      text-align: center;
+      font-size: 14px;
+      font-weight: bold;
+      padding-top: 10px;
+    }
+    #message {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 32px;
+      font-weight: bold;
+      color: white;
+      background: rgba(0,0,0,0.6);
+      padding: 20px;
+      border-radius: 10px;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>SDGs 不塑永續-淨灘</h1>
+    <div>
+      <span id="timer">時間: 60</span>
+      <span id="scoreboard">分數: 0</span>
+    </div>
+  </header>
+  <div id="gameArea"></div>
+  <div id="bins">
+    <div class="bin" data-type="plastic">🗑️<br>塑膠</div>
+    <div class="bin" data-type="paper">📦<br>紙類</div>
+    <div class="bin" data-type="general">🚮<br>一般垃圾</div>
+  </div>
+  <div id="message"></div>
+
+  <script>
+    // 使用彩色 emoji-style icon 模擬真實垃圾
+    const trashIcons = [
+      {icon: "🧴", type: "plastic", score: 5},   // 保特瓶
+      {icon: "🥡", type: "paper", score: 4},     // 紙餐盒
+      {icon: "🛍️", type: "plastic", score: 6},  // 塑膠袋
+      {icon: "📦", type: "paper", score: 4},     // 紙箱/保麗龍替代
+      {icon: "🥤", type: "general", score: 7},   // 飲料杯
+      {icon: "🗑️", type: "general", score: 10}  // 漂流垃圾
+    ];
+
+    const gameArea = document.getElementById("gameArea");
+    const scoreboard = document.getElementById("scoreboard");
+    const message = document.getElementById("message");
+    const timerDisplay = document.getElementById("timer");
+    let score = 0;
+    let trashCount = 30;
+    let timeLeft = 60;
+    let timer;
+
+    function createTrash() {
+      for (let i = 0; i < trashCount; i++) {
+        const trashData = trashIcons[Math.floor(Math.random() * trashIcons.length)];
+        const trash = document.createElement("div");
+        trash.textContent = trashData.icon;
+        trash.className = "trash";
+        trash.dataset.type = trashData.type;
+        trash.dataset.score = trashData.score;
+
+        const x = Math.random() * window.innerWidth;
+        const y = window.innerHeight / 2 + Math.random() * (window.innerHeight / 2 - 50);
+        const rotation = Math.random() * 360;
+
+        trash.style.left = `${x}px`;
+        trash.style.top = `${y}px`;
+        trash.style.transform = `rotate(${rotation}deg)`;
+
+        trash.draggable = true;
+        trash.id = "trash-" + i;
+
+        trash.addEventListener("dragstart", e => {
+          e.dataTransfer.setData("type", trash.dataset.type);
+          e.dataTransfer.setData("score", trash.dataset.score);
+          e.dataTransfer.setData("id", trash.id);
+          trash.style.opacity = "0.5";
+        });
+        trash.addEventListener("dragend", () => {
+          trash.style.opacity = "1";
+        });
+
+        gameArea.appendChild(trash);
+      }
+    }
+
+    document.querySelectorAll(".bin").forEach(bin => {
+      bin.addEventListener("dragover", e => e.preventDefault());
+      bin.addEventListener("drop", e => {
+        const type = e.dataTransfer.getData("type");
+        const scoreValue = parseInt(e.dataTransfer.getData("score"));
+        const id = e.dataTransfer.getData("id");
+        if (bin.dataset.type === type) {
+          score += scoreValue;
+          scoreboard.textContent = `分數: ${score}`;
+          document.getElementById(id).remove();
+          trashCount--;
+          if (trashCount === 0) {
+            endGame(true);
+          }
+        } else {
+          score -= 2;
+          scoreboard.textContent = `分數: ${score}`;
+        }
+      });
+    });
+
+    function startTimer() {
+      timer = setInterval(() => {
+        timeLeft--;
+        timerDisplay.textContent = `時間: ${timeLeft}`;
+        if (timeLeft <= 0) {
+          clearInterval(timer);
+          endGame(false);
+        }
+      }, 1000);
+    }
+
+    function endGame(success) {
+      clearInterval(timer);
+      message.style.display = "block";
+      message.textContent = success ? "任務成功！前往下一關" : "時間到！挑戰失敗";
+    }
+
+    createTrash();
+    startTimer();
+  </script>
+</body>
+</html>
